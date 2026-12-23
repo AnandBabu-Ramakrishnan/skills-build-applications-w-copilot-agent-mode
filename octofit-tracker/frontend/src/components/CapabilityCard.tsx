@@ -1,12 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { getJson } from '../api/client.js';
 
 type ApiItem = Record<string, unknown>;
 type Props = {
   title: string;
   description: string;
-  path: string;
-  collectionKey: string;
+  loadItems: () => Promise<ApiItem[]>;
   emptyMessage: string;
   renderItem: (item: ApiItem) => ReactNode;
 };
@@ -19,7 +17,7 @@ function isRecordArray(value: unknown): value is ApiItem[] {
   return Array.isArray(value) && value.every(isRecord);
 }
 
-export function CapabilityCard({ title, description, path, collectionKey, emptyMessage, renderItem }: Props) {
+export function CapabilityCard({ title, description, loadItems, emptyMessage, renderItem }: Props) {
   const [items, setItems] = useState<ApiItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -27,10 +25,9 @@ export function CapabilityCard({ title, description, path, collectionKey, emptyM
   useEffect(() => {
     let active = true;
 
-    async function loadItems() {
+    async function fetchItems() {
       try {
-        const payload = await getJson<Record<string, unknown>>(path);
-        const collection = payload[collectionKey];
+        const collection = await loadItems();
         if (!isRecordArray(collection)) {
           throw new Error(`Invalid response for ${title.toLowerCase()}`);
         }
@@ -42,11 +39,11 @@ export function CapabilityCard({ title, description, path, collectionKey, emptyM
       }
     }
 
-    void loadItems();
+    void fetchItems();
     return () => {
       active = false;
     };
-  }, [collectionKey, path, title]);
+  }, [loadItems, title]);
 
   return (
     <section className="card h-100">
