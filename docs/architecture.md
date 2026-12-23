@@ -28,22 +28,21 @@ OctoFit Tracker is a three-tier application for a school fitness program. The st
 
 ## Implementation decisions
 
-Record your plan here before editing code.
-
-- Presentation tier decision:
-- Logic tier decision:
-- Data tier decision:
-- Activity tracking approach:
-- Team management approach:
-- Leaderboard approach:
-- Workout suggestions approach:
+- Presentation tier decision: Keep routes and shared API access in the frontend presentation tier. Each capability page uses the shared client and exposes loading, populated, empty, and accessible error states without changing the route or port contracts.
+- Logic tier decision: Keep HTTP handling thin in the Express routes and put request validation, business rules, and database operations in the service layer. Return deliberate 4xx responses for invalid input or missing records; do not expose Mongoose cast errors as 500 responses.
+- Data tier decision: Make required fields explicit in the Mongoose schemas and use an empty members array as the team default. Keep seed operations additive and idempotent so they preserve unrelated records.
+- Activity tracking approach: Accept only `userId`, `teamId`, `type`, and positive `minutes`; validate ID format and that both referenced records exist before creating an activity. Derive points from minutes in the service rather than trusting client-supplied points, and set `occurredAt` when creating the record.
+- Team management approach: List and create teams through the service. Require a name, preserve the submitted name and mascot, and default omitted members to an empty array.
+- Leaderboard approach: Aggregate activity points by team, sort totals descending, and assign sequential 1-based ranks. Include teams with no activities at zero points so the result represents all teams.
+- Workout suggestions approach: Find the user by email and use their goal and recent activities to select matching workout records. Put the best match first and include a human-readable reason; return a deliberate 4xx when no user matches.
 
 ## Test plan
 
-Record the commands you run and what each failure means.
+Run lower tiers before dependent tiers. A failure in a data test points to schema or seed behavior; an API failure points to service/route behavior or its persistence contract; a frontend failure points to API integration or presentation states. Build failures indicate type-checking or bundling problems, even if behavior tests pass.
 
-- Data-tier command: `npm run test:data --prefix octofit-tracker/backend`
-- API command: `npm run test:api --prefix octofit-tracker/backend`
-- Frontend command: `npm test --prefix octofit-tracker/frontend`
-- Backend build command: `npm run build --prefix octofit-tracker/backend`
-- Frontend build command: `npm run build --prefix octofit-tracker/frontend`
+- Data tier: `npm run test:data --prefix octofit-tracker/backend` — last observed: 4 failed, 1 passed. Failures identify missing required schema validation for users, teams, activities, or workouts; the idempotent seed test passed.
+- API logic tier: `npm run test:api --prefix octofit-tracker/backend` — last observed: 4 failed. The activity and team creation tests received `501`; the leaderboard was empty; workout suggestions omitted a useful match reason.
+- Presentation tier: `npm test --prefix octofit-tracker/frontend` — last observed: 15 failed. The capability pages are placeholders and do not yet render API data or loading, empty, and accessible error states.
+- Backend build: `npm run build --prefix octofit-tracker/backend` — last observed: passed. A future failure indicates TypeScript compilation/type errors.
+- Frontend build: `npm run build --prefix octofit-tracker/frontend` — last observed: passed. A future failure indicates TypeScript or Vite production-build errors.
+- Exercise validation: `node --test tests/exercise-validation.test.mjs` — last observed: failed because the README copy-exercise badge has the wrong template owner/name and `.github/steps/2-step.md` is missing. These are exercise-repository setup issues, separate from the application tiers.
